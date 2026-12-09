@@ -1,20 +1,20 @@
 /**
- * Boost make.fun's newest posts on X — entry program.
+ * Boost make.fun's newest posts on X — day-two entry program.
  *
- * The entry itself is four public posts on X (see POSTS.json), each one
- * quoting a different recent post from @makefunai. This program only
- * hands the list over: it copies POSTS.json from the repository root
- * into the output directory and exits.
+ * The entry is four public quote posts on X from @DarkEden1, listed in
+ * POSTS.json. This program hands that list to the grader: it copies
+ * POSTS.json from the repository root into the output directory.
  *
- * Run locally with Node 22+:
+ * Local run (Node 22+):
  *   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
- * In the grader the repository is read-only and MAKEFUN_OUTPUT_DIR
- * points at the writable output folder, so nothing is ever written
- * back into the repository. The output is byte-for-byte the same on
- * every run: no timestamps, no randomness, no network.
+ *
+ * The grader mounts the repository read-only and points
+ * MAKEFUN_OUTPUT_DIR at a writable folder, so the copy never writes
+ * back into the repo. Output is identical on every run: no clock, no
+ * randomness, no network.
  */
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,14 +28,20 @@ if (!existsSync(source)) {
   process.exit(1);
 }
 
+// Fail loudly rather than hand over a malformed list: POSTS.json must
+// name 1 to 4 post addresses.
+const parsed = JSON.parse(readFileSync(source, 'utf8'));
+if (!Array.isArray(parsed.posts) || parsed.posts.length < 1 || parsed.posts.length > 4) {
+  console.error('POSTS.json must list 1 to 4 posts.');
+  process.exit(1);
+}
+
 mkdirSync(outDir, { recursive: true });
 const target = path.join(outDir, 'POSTS.json');
 copyFileSync(source, target);
-// The grader reads the output as a different user, so the copy must be
-// world-readable whatever mode it inherited from the repository.
 try {
   chmodSync(target, 0o644);
 } catch {
-  // Leave the file as the platform made it.
+  // Keep whatever mode the platform gave the copy.
 }
 console.log('POSTS.json copied to the output directory.');
